@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wine cellar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <nav class="pages" aria-label="Pages"><a href="#home">Home</a><a href="#cellar">Cellar</a><a href="#analytics">Analytics</a></nav>
+  <div class="top-actions"><button id="choose">Help me choose</button><button id="add">Add wine</button></div>
+</header>
+
+<main data-page="home" id="home-page">
+  <a id="back" href="#home" hidden>All countries</a>
+  <h1 id="home-title"></h1>
+  <div class="switches" id="home-switches">
+    <div class="switch" role="group" aria-label="Group by" id="picture-by"></div>
+    <div class="switch" role="group" aria-label="Draw as" id="picture-as"></div>
+  </div>
+  <div id="picture"></div>
+  <div class="home-foot" id="home-foot"></div>
+</main>
+
+<main data-page="analytics" id="analytics-page" hidden>
+  <h1>Analytics</h1>
+  <div id="figures"></div>
+  <div class="switches">
+    <div class="switch" role="group" aria-label="Measure charts in" id="measure"></div>
+    <button id="details">Update details with Claude</button>
+  </div>
+  <div id="charts"></div>
+</main>
+
+<main data-page="cellar" id="cellar-page" hidden>
+<div class="cellar-head">
+  <h1 id="total"></h1>
+  <input id="search" type="search" placeholder="Search your wines" aria-label="Search your wines" autocomplete="off">
+  <nav id="types" aria-label="Show one type"></nav>
+  <div class="table-tools">
+  <button id="filter" aria-expanded="false" aria-controls="table-head">Filter</button>
+  <details id="columns">
+    <summary>Columns</summary>
+    <div id="column-options"></div>
+  </details>
+  </div>
+</div>
+<div id="list">
+  <p id="matching" role="status" hidden><span></span> <button data-clear>Clear filters</button></p>
+  <div class="scroll" id="scroll"><table><thead id="table-head"></thead><tbody id="rows"></tbody></table></div>
+  <p class="empty" id="empty" hidden></p>
+</div>
+</main>
+<footer>Demo with invented wines. Changes stay in this browser. <button id="reset">Start over</button></footer>
+
+<dialog id="choose-dialog" aria-labelledby="choose-title">
+  <h2 id="choose-title">What are you eating?</h2>
+  <div class="pair">
+    <label>Cuisine <select id="cuisine"></select></label>
+    <label>Main ingredient <select id="main"></select></label>
+  </div>
+  <div id="suggestion" aria-live="polite"></div>
+  <div class="actions"><button data-close>Close</button></div>
+</dialog>
+
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add-form">
+    <h2 id="add-title">Add wine</h2>
+    <label>Wine <input id="add-name" required maxlength="140" placeholder="2019 Casa Orlena Chianti" autocomplete="off"></label>
+    <label>Bottles <input id="add-qty" type="number" min="1" max="999" value="1" required></label>
+    <div class="actions"><button type="button" data-close>Cancel</button><button class="primary">Add</button></div>
+  </form>
+</dialog>
+
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Edit wine</h2>
+    <label>Wine <input name="name" required maxlength="140"></label>
+    <div class="pair">
+      <label>Vintage <input name="vintage" inputmode="numeric" pattern="(18|19|20)[0-9]{2}" title="A four-digit year, or blank"></label>
+      <label>Bottles <input name="qty" type="number" min="0" max="999" required></label>
+      <label>Type <select name="type"></select></label>
+      <label>Region <input name="region" maxlength="80"></label>
+      <label>Country <input name="country" list="countries" maxlength="60" placeholder="From region"></label>
+      <label>Grape <input name="grape" maxlength="80"></label>
+      <label>Shelf <input name="shelf" maxlength="40"></label>
+      <label>Drink from <input name="from" type="number" min="1850" max="2200"></label>
+      <label>Drink by <input name="to" type="number" min="1850" max="2200"></label>
+    </div>
+    <div class="pair">
+      <label>Value per bottle, US$ <input name="value" type="number" min="0" step="0.01"></label>
+      <label>Rarity <select name="rarity"></select></label>
+    </div>
+    <datalist id="countries"></datalist>
+    <label>Notes <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+    <div class="actions"><button type="button" data-close>Cancel</button><button class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="details-dialog" aria-labelledby="details-title">
+  <h2 id="details-title">Update details with Claude</h2>
+  <p id="details-count"></p>
+  <button class="primary" id="copy-request">Copy request</button>
+  <p>Paste it into Claude with web search on, then paste the reply here. Only wine names, vintages, grapes and regions are shared.</p>
+  <label>Claude's reply <textarea id="reply" rows="5"></textarea></label>
+  <div id="review" aria-live="polite"></div>
+  <div class="actions"><button data-close>Close</button><button class="primary" id="apply-details" disabled>Save details</button></div>
+</dialog>
+
+<div id="tip" hidden></div>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script src="sample-wines.js"></script>
+<script src="insights.js"></script>
+<script src="pairing.js"></script>
+<script src="home.js"></script>
+<script src="analytics.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
