@@ -19,6 +19,9 @@ const store = {
   clear() { try { localStorage.removeItem(this.key); } catch {} },
 };
 
+// "Gevrey-Chambertin, Côte de Nuits": the exact place, then the heading it sits under.
+const subregionText = w => { const p = PLACES.of(w); return [p.smaller, p.subregion].filter(Boolean).join(', '); };
+
 // Every column: its heading, the value it sorts by, and what the cell shows.
 const COLUMNS = {
   name: { label: 'Wine', value: w => w.name },
@@ -26,7 +29,8 @@ const COLUMNS = {
   qty: { label: 'Bottles', value: w => w.qty, show: w => esc(w.qty), mostFirst: true },
   type: { label: 'Type', value: w => TYPES.indexOf(w.type), show: w => esc(w.type), optional: true },
   country: { label: 'Country', value: INSIGHTS.countryOf, show: w => esc(INSIGHTS.countryOf(w)), optional: true },
-  region: { label: 'Region', value: w => w.region, optional: true },
+  region: { label: 'Region', value: INSIGHTS.regionOf, show: w => esc(INSIGHTS.regionOf(w)), optional: true },
+  subregion: { label: 'Subregion', value: INSIGHTS.subregionOf, show: w => esc(subregionText(w)), optional: true },
   window: { label: 'Drinking window', value: w => w.to || w.from, show: windowCell, optional: true },
   grape: { label: 'Grape', value: w => w.grape, optional: true },
   shelf: { label: 'Shelf', value: w => w.shelf, optional: true },
@@ -88,19 +92,22 @@ let filters = {}, filtersOpen = false;
 const BLANK = '(blank)';
 const WINDOWS = [['now', 'Ready to drink'], ['ready', 'Ready, no rush'], ['soon', 'Drink soon'], ['hold', 'Hold'], ['past', 'Past'], ['none', 'No dates']];
 const COUNTS = [['1', 'Last bottle'], ['2+', '2 or more'], ['4+', '4 or more'], ['6+', '6 or more']];
-const listed = key => owned => [...new Set(owned.map(w => w[key] || BLANK))]
-  .sort((a, b) => (a === BLANK) - (b === BLANK) || compare(a, b)).map(v => [v, v]);
-const sameValue = key => (w, v) => (w[key] || BLANK) === v;
+// A filter that lists every value the wines have.
+const listed = valueOf => ({
+  options: owned => [...new Set(owned.map(w => valueOf(w) || BLANK))].sort((a, b) => (a === BLANK) - (b === BLANK) || compare(a, b)).map(v => [v, v]),
+  test: (w, v) => (valueOf(w) || BLANK) === v,
+});
 const FILTERS = {
   name: { test: (w, v) => plain(v).split(/\s+/).every(q => plain(w.name).includes(q)) },
   vintage: { test: (w, v) => (!v.min && !v.max) || !!w.vintage && (!v.min || w.vintage >= v.min) && (!v.max || w.vintage <= v.max) },
   qty: { options: () => COUNTS, test: (w, v) => v === '1' ? w.qty === 1 : w.qty >= parseInt(v, 10) },
   type: { options: owned => TYPES.filter(t => owned.some(w => w.type === t)).map(t => [t, t]) },
-  country: { options: owned => [...new Set(owned.map(w => INSIGHTS.countryOf(w) || BLANK))].sort((a, b) => (a === BLANK) - (b === BLANK) || compare(a, b)).map(v => [v, v]), test: (w, v) => (INSIGHTS.countryOf(w) || BLANK) === v },
-  region: { options: listed('region'), test: sameValue('region') },
+  country: listed(INSIGHTS.countryOf),
+  region: listed(INSIGHTS.regionOf),
+  subregion: listed(INSIGHTS.subregionOf),
   window: { options: () => WINDOWS, test: (w, v) => v === 'now' ? ['ready', 'soon'].includes(status(w)) : status(w) === v },
-  grape: { options: listed('grape'), test: sameValue('grape') },
-  shelf: { options: listed('shelf'), test: sameValue('shelf') },
+  grape: listed(w => w.grape),
+  shelf: listed(w => w.shelf),
   value: {
     options: () => [...INSIGHTS.PRICES.map(([low, , label]) => [String(low), label]), ['none', 'No value yet']],
     test: (w, v) => v === 'none' ? !w.value : !!w.value && INSIGHTS.PRICES.some(([low, high]) => String(low) === v && w.value >= low && w.value < high),
@@ -120,7 +127,7 @@ function wineRow(w, shown) {
     shown.slice(1).map(c => `<td class="${c}">${COLUMNS[c].show ? COLUMNS[c].show(w) : esc(w[c])}</td>`).join('')}</tr>`;
   if (!open) return row;
   const hidden = c => !shown.includes(c);
-  const facts = [hidden('type') && w.type, hidden('region') && w.region, hidden('country') && INSIGHTS.countryOf(w), hidden('grape') && w.grape, hidden('shelf') && w.shelf && `Shelf ${w.shelf}`].filter(Boolean).join(', ');
+  const facts = [hidden('type') && w.type, hidden('subregion') && subregionText(w), hidden('region') && INSIGHTS.regionOf(w), hidden('country') && INSIGHTS.countryOf(w), hidden('grape') && w.grape, hidden('shelf') && w.shelf && `Shelf ${w.shelf}`].filter(Boolean).join(', ');
   const when = hidden('window') ? timing(w) : '';
   const worth = [w.value && `About ${INSIGHTS.money(w.value)} a bottle (${w.valueSource || 'source not given'}${w.valueDate ? `, ${w.valueDate}` : ''})`,
     INSIGHTS.RARITY[w.rarity] && `${INSIGHTS.RARITY[w.rarity][0]}${w.rarityReason ? `: ${w.rarityReason}` : ''}`].filter(Boolean).join('. ');
@@ -155,7 +162,7 @@ function render() {
   const present = TYPES.filter(t => owned.some(w => w.type === t));
   if (!present.includes(type)) type = null;
   // Forget a choice that no longer exists, such as a region whose last bottle was drunk.
-  for (const c of ['country', 'region', 'grape', 'shelf']) if (filters[c] && !owned.some(w => FILTERS[c].test(w, filters[c]))) delete filters[c];
+  for (const c of ['country', 'region', 'subregion', 'grape', 'shelf']) if (filters[c] && !owned.some(w => FILTERS[c].test(w, filters[c]))) delete filters[c];
 
   $('total').textContent = bottles(count(owned));
   $('types').innerHTML = present.length < 2 ? '' : [null, ...present].map(t =>
@@ -165,7 +172,13 @@ function render() {
   const active = Object.keys(filters);
   const matches = owned.filter(w => (!type || w.type === type) &&
     active.every(c => FILTERS[c].test(w, filters[c])) &&
-    words.every(q => plain([w.vintage || 'NV', w.name, w.grape, w.region, INSIGHTS.countryOf(w), w.type, w.shelf].join(' ')).includes(q)));
+    words.every(q => plain([w.vintage || 'NV', w.name, w.grape, w.region, INSIGHTS.countryOf(w), PLACES.of(w).search, w.type, w.shelf].join(' ')).includes(q)));
+
+  const unsure = owned.filter(w => PLACES.of(w).state === 'check');
+  $('places').hidden = !unsure.length;
+  $('places').textContent = `${unsure.length} to check`;
+  $('places').setAttribute('aria-label', `${unsure.length} ${unsure.length === 1 ? 'wine' : 'wines'} with a place to check`);
+  renderPlaces(unsure);
 
   $('filter').textContent = active.length ? `Filter (${active.length})` : 'Filter';
   $('filter').setAttribute('aria-expanded', filtersOpen);
@@ -183,6 +196,31 @@ function render() {
   renderAnalytics(owned);
 }
 
+// Labels that could mean more than one place. Nothing depends on answering.
+function renderPlaces(unsure) {
+  $('places-list').innerHTML = unsure.map(w => {
+    const { id, options } = PLACES.of(w), choice = (value, text) => `<button data-wine="${esc(w.id)}" data-place="${esc(value)}">${esc(text)}</button>`;
+    return `<section><h3>${esc(`${w.vintage || 'NV'} ${w.name}`)}</h3><p>${id ? `Shown under ${esc(PLACES.all.get(id).name)} for now.` : 'Not placed for now.'}</p>
+      <div>${options.map(o => choice(o, PLACES.all.get(o).name)).join('')}${choice(id ?? 'none', id ? `Just ${PLACES.all.get(id).name}` : 'None of these')}</div></section>`;
+  }).join('');
+}
+$('places').addEventListener('click', () => $('places-dialog').showModal());
+$('places-list').addEventListener('click', e => {
+  const d = e.target.closest('[data-place]')?.dataset;
+  if (!d) return;
+  if (document.querySelectorAll('#places-list section').length === 1) $('places-dialog').close();
+  change('Saved.', patch(d.wine, { place: d.place }));
+  $('places-list').querySelector('button')?.focus();
+});
+// While editing: where the app will show this wine.
+function notePlace() {
+  const f = $('edit-form').elements, typed = { name: f.name.value, region: f.region.value, country: f.country.value };
+  const w = wines.find(x => x.id === editId), p = PLACES.of(samePlace(w, typed) ? { ...typed, place: w.place } : typed);
+  const at = p.id ? PLACES.describe(p.id) : '';
+  $('place-note').textContent = p.state === 'check' ? `${at ? `Shown under ${at}. ` : ''}Could be ${p.options.map(o => PLACES.all.get(o).name).join(' or ')}.` : at ? `Shown under ${at}.` : '';
+}
+const samePlace = (w, f) => ['name', 'region', 'country'].every(k => (w[k] ?? '') === f[k].trim());
+
 // Pages: #home, #cellar and #analytics. A country opens within Home.
 function showPage() {
   const page = ['cellar', 'analytics'].find(p => location.hash === '#' + p) ?? 'home';
@@ -191,17 +229,17 @@ function showPage() {
   render();
   scrollTo(0, 0);
 }
-// Opens the cellar showing one group, such as everything from Italy.
-function openGroup(column, value, country) {
+// Opens the cellar showing one group, such as everything from Italy. Within narrows it further, such as { country: 'Italy' }.
+function openGroup(column, value, within = {}) {
   clearFilters();
-  if (COLUMNS[column].optional && !view.columns.includes(column)) {
-    view.columns = optional.filter(c => c === column || view.columns.includes(c));
-    $('column-' + column).checked = true;
-    saveView();
+  for (const [c, v] of Object.entries({ ...within, [column]: value })) {
+    if (COLUMNS[c].optional && !view.columns.includes(c)) {
+      view.columns = optional.filter(o => o === c || view.columns.includes(o));
+      $('column-' + c).checked = true;
+      saveView();
+    }
+    if (c === 'type') type = v; else filters[c] = v || BLANK;
   }
-  if (column === 'type') type = value; else filters[column] = value || BLANK;
-  // A wine with no region still needs its country to be found again.
-  if (country && !value) { filters.country = country; if (!view.columns.includes('country')) { view.columns = optional.filter(c => c === 'country' || view.columns.includes(c)); $('column-country').checked = true; saveView(); } }
   location.hash = 'cellar';
   render();
 }
@@ -219,7 +257,7 @@ function renderSuggestion() {
     : best.fit === 'weak' ? `This isn't a natural match for the meal. If you're buying, look for a ${PAIRING.idealStyles(meal).join(' or a ')}.`
     : `${best.fit === 'great' ? 'A great match' : 'A good match'}: ${best.style}. ${PAIRING.reasons(meal)}`;
   $('suggestion').innerHTML = `<h3>${title(w)}</h3>
-    <p>${esc([w.grape, w.region, w.shelf && `Shelf ${w.shelf}`].filter(Boolean).join(', '))}</p>
+    <p>${esc([w.grape, subregionText(w), INSIGHTS.regionOf(w), w.shelf && `Shelf ${w.shelf}`].filter(Boolean).join(', '))}</p>
     <p class="when">${esc(why)}</p>
     <p class="when">${esc(timing(w) || 'No drinking window recorded')}.</p>
     <button class="primary" data-drank="${esc(w.id)}">Drank it</button>
@@ -277,7 +315,7 @@ document.addEventListener('click', e => {
     saveView();
     render();
   } else if ('type' in d) { type = d.type || null; render(); document.querySelector('nav [aria-pressed=true]')?.focus(); }
-  else if ('go' in d) openGroup(d.go, d.value, d.within);
+  else if ('go' in d) openGroup(d.go, d.value, d.within && JSON.parse(d.within));
   else if ('clear' in d) { clearFilters(); render(); $('search').focus(); }
   else if ('close' in d) button.closest('dialog').close();
   else if ('pick' in d) { picked = +d.pick; renderSuggestion(); $('suggestion').querySelector('.primary').focus(); }
@@ -291,6 +329,7 @@ document.addEventListener('click', e => {
     editId = w.id;
     for (const field of form.elements) if (field.name) field.value = w[field.name] ?? '';
     form.elements.to.setCustomValidity('');
+    notePlace();
     $('edit-dialog').showModal();
   }
 });
@@ -343,7 +382,7 @@ $('add-form').addEventListener('submit', e => {
   change(`Added ${bottles(wine.qty)}.`, [...wines, wine]);
   document.querySelector(`[data-toggle="${wine.id}"]`)?.scrollIntoView({ block: 'center' });
 });
-$('edit-form').addEventListener('input', () => $('edit-form').elements.to.setCustomValidity(''));
+$('edit-form').addEventListener('input', () => { $('edit-form').elements.to.setCustomValidity(''); notePlace(); });
 $('edit-form').addEventListener('submit', e => {
   e.preventDefault();
   const f = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v.trim()]));
@@ -354,6 +393,8 @@ $('edit-form').addEventListener('submit', e => {
     return;
   }
   if (f.value !== (wines.find(w => w.id === editId).value ?? null)) Object.assign(f, { valueSource: f.value ? 'Entered by hand' : '', valueDate: f.value ? new Date().toLocaleDateString('en-CA') : '' });
+  // A chosen place belongs to the words it was chosen for.
+  if (!samePlace(wines.find(w => w.id === editId), f)) f.place = '';
   $('edit-dialog').close();
   change('Saved.', patch(editId, f));
 });
@@ -362,5 +403,6 @@ $('reset').addEventListener('click', () => { openId = null; change('Back to the 
 $('edit-form').elements.type.innerHTML = TYPES.map(t => `<option>${t}</option>`).join('');
 $('edit-form').elements.rarity.innerHTML = '<option value="">Not rated</option>' + Object.entries(INSIGHTS.RARITY).map(([k, [label]]) => `<option value="${k}">${label}</option>`).join('');
 $('countries').innerHTML = Object.keys(INSIGHTS.COUNTRIES).map(c => `<option value="${c}">`).join('');
+$('regions').innerHTML = [...PLACES.all.values()].filter(p => p.depth).map(p => `<option value="${esc(p.name)}">`).join('');
 addEventListener('hashchange', showPage);
 showPage();

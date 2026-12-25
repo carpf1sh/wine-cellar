@@ -21,12 +21,17 @@ There is no build step. Serve the folder with any web server, for example `pytho
 | `app.js` | Storage, the cellar table, page switching, adding and editing |
 | `home.js` | Homepage views |
 | `analytics.js` | Charts, and the step that fills in details with Claude |
-| `insights.js` | Country, value, rarity and variety calculations |
+| `regions.js` | Every wine region the app knows, and how label text is matched to one |
+| `insights.js` | Value, rarity and variety calculations |
 | `pairing.js` | Food pairing and readiness rules |
 | `sample-wines.js` | Invented wines for the demo |
+| `checks.html`, `checks.js` | Automated checks: open `checks.html` from the web server |
+| `docs/wine-regions.md` | How regions are defined, with sources |
 
 No real cellar data belongs in this repository. Values and ratings in the demo are invented.
 
 ## Credits
 
 Country outlines come from [Natural Earth](https://www.naturalearthdata.com/) through [world-atlas](https://github.com/topojson/world-atlas). Flags come from [flag-icons](https://github.com/lipis/flag-icons).
+
+Wine region names were checked against [eAmbrosia](https://ec.europa.eu/agriculture/eambrosia/geographical-indications-register/), the EU register of geographical indications (© European Union, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), selected and rearranged), the [UC Davis AVA project](https://github.com/UCDavisLibrary/ava) (CC0), and the national sources listed in [docs/wine-regions.md](docs/wine-regions.md).

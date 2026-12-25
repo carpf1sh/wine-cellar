@@ -1,15 +1,17 @@
 // Analytics page: figures, charts, and the step where Claude fills in missing details.
 const chartView = { measure: 'bottles', spread: 'region' };
+// Wines known only to their region are grouped as "California, not specified".
+const subregionLabel = w => INSIGHTS.subregionOf(w) || (INSIGHTS.regionOf(w) ? `${INSIGHTS.regionOf(w)}, not specified` : '');
 const SPREADS = {
-  region: ['Region', w => w.region || ''], country: ['Country', w => INSIGHTS.countryOf(w)],
+  region: ['Region', w => INSIGHTS.regionOf(w)], subregion: ['Subregion', subregionLabel], country: ['Country', w => INSIGHTS.countryOf(w)],
   grape: ['Grape', w => w.grape || ''], type: ['Type', w => w.type],
 };
 const amountText = n => chartView.measure === 'value' ? INSIGHTS.money(n) : String(n);
 const amountTip = n => chartView.measure === 'value' ? INSIGHTS.money(n) : bottles(n);
 
-function barRow(label, amount, most, { go, value, text = amountText(amount), tip, rest } = {}) {
+function barRow(label, amount, most, { go, value, within, text = amountText(amount), tip, rest } = {}) {
   const tag = go ? 'button' : 'div';
-  return `<${tag} class="bar" data-tip="${esc(tip ?? `${label}: ${amountTip(amount)}`)}"${go ? ` data-go="${go}" data-value="${esc(value)}"` : ''}><span>${esc(label)}</span><span><i${rest ? ' class="rest"' : ''} style="width:${most ? amount / most * 100 : 0}%"></i></span><span>${esc(text)}</span></${tag}>`;
+  return `<${tag} class="bar" data-tip="${esc(tip ?? `${label}: ${amountTip(amount)}`)}"${go ? ` data-go="${go}" data-value="${esc(value)}"${within ? ` data-within="${esc(JSON.stringify(within))}"` : ''}` : ''}><span>${esc(label)}</span><span><i${rest ? ' class="rest"' : ''} style="width:${most ? amount / most * 100 : 0}%"></i></span><span>${esc(text)}</span></${tag}>`;
 }
 function yearColumns(list, yearOf, measure, describe) {
   const dated = list.filter(yearOf);
@@ -47,12 +49,13 @@ function renderAnalytics(owned) {
   const [spreadName, labelOf] = SPREADS[chartView.spread];
   const spread = group(owned, labelOf, measure), top = spread.length > 11 ? spread.slice(0, 10) : spread, rest = spread.slice(top.length);
   const restAmount = rest.reduce((n, g) => n + g.amount, 0), most = Math.max(...top.map(g => g.amount), restAmount);
-  const spreadBars = top.map(g => barRow(g.label || 'Not recorded', g.amount, most, { go: chartView.spread, value: g.label })).join('') + (rest.length ? barRow(`${rest.length} others`, restAmount, most, { rest: true }) : '');
+  const spreadBars = top.map(g => barRow(g.label || 'Not recorded', g.amount, most, chartView.spread === 'subregion' && g.label && !INSIGHTS.subregionOf(g.wines[0])
+    ? { go: 'subregion', value: '', within: { region: INSIGHTS.regionOf(g.wines[0]) } } : { go: chartView.spread, value: g.label })).join('') + (rest.length ? barRow(`${rest.length} others`, restAmount, most, { rest: true }) : '');
 
   const prices = PRICES.map(([low, high, label]) => [label, measure(valued.filter(w => w.value >= low && w.value < high)), String(low)]);
   const rarities = [...Object.entries(RARITY).map(([k, [label, meaning]]) => [label, measure(owned.filter(w => String(w.rarity) === k)), k, meaning]),
     ...(rated.length < owned.length ? [['Not rated', measure(owned.filter(w => !w.rarity)), 'none', 'no rating yet']] : [])];
-  const mixes = [['Wine', w => w.name], ['Grape', w => w.grape], ['Region', w => w.region], ['Vintage', w => w.vintage], ['Country', INSIGHTS.countryOf], ['Type', w => w.type]]
+  const mixes = [['Wine', w => w.name], ['Grape', w => w.grape], ['Region', INSIGHTS.regionOf], ['Vintage', w => w.vintage], ['Country', INSIGHTS.countryOf], ['Type', w => w.type]]
     .map(([label, f]) => [label, variety(owned, f)]).filter(m => m[1] !== null).sort((a, b) => b[1] - a[1]);
   const best = [...valued].sort((a, b) => b.value - a.value).slice(0, 6), unit = byValue ? 'value' : 'bottles';
   const maxOf = rows => Math.max(...rows.map(r => r[1]));
@@ -119,7 +122,7 @@ function readDetails() {
     try { found = INSIGHTS.readReply($('reply').value, wines); } catch (e) { $('review').textContent = e.message; }
   }
   if (found.length) $('review').innerHTML = `<p>Check these before saving. Untick any that look wrong.</p><ul>${found.map(({ wine: w, fields: f }, i) => {
-    const facts = [f.value ? `${INSIGHTS.money(f.value)}${w.value ? ` (was ${INSIGHTS.money(w.value)})` : ''}, ${f.valueSource}` : 'no price found', f.rarity && INSIGHTS.RARITY[f.rarity][0], f.country].filter(Boolean).join('. ');
+    const facts = [f.value ? `${INSIGHTS.money(f.value)}${w.value ? ` (was ${INSIGHTS.money(w.value)})` : ''}, ${f.valueSource}` : 'no price found', f.rarity && INSIGHTS.RARITY[f.rarity][0], f.place ? PLACES.describe(f.place) : f.country].filter(Boolean).join('. ');
     return `<li><label><input type="checkbox" id="found-${i}" checked><span><b>${esc(`${w.vintage || 'NV'} ${w.name}`)}</b><br>${esc(facts)}</span></label></li>`;
   }).join('')}</ul>`;
   $('apply-details').disabled = !found.length;
