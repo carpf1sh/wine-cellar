@@ -91,15 +91,21 @@ function countriesView(owned) {
     <p class="note">The larger the ${picture.as === 'maps' ? 'country' : 'flag'}, the more bottles you have from it. Select one to see its regions.${picture.as === 'maps' ? ' Shapes are not to geographic scale.' : ''}</p>`;
 }
 
-// One country, region by region. Subregions will nest under these once the region hierarchy exists.
+// One country: its regions, and the subregions inside each. Wines known only to the region come first.
 function countryView(owned, country) {
   const list = owned.filter(w => INSIGHTS.countryOf(w) === country), code = INSIGHTS.COUNTRIES[country]?.[0];
   if (outlinesState === 'idle') loadOutlines();
-  const groups = INSIGHTS.group(list, w => w.region || '');
+  // Those known only to the country go last.
+  const groups = INSIGHTS.group(list, INSIGHTS.regionOf).sort((a, b) => !a.label - !b.label);
+  const link = (go, value, within) => `data-go="${go}" data-value="${esc(value)}" data-within="${esc(JSON.stringify(within))}"`;
+  const rows = wines => sorted(wines).map(w => { const { smaller } = PLACES.of(w);
+    return `<p><span>${esc(w.vintage || 'NV')}</span><span>${esc(w.name)}${smaller && !PLACES.key(w.name).includes(PLACES.key(smaller)) ? ` <small>${esc(smaller)}</small>` : ''}</span><span>${w.qty}</span></p>`; }).join('');
+  const inner = g => INSIGHTS.group(g.wines, INSIGHTS.subregionOf).sort((a, b) => !!a.label - !!b.label).map(s => !s.label ? rows(s.wines)
+    : `<h3><button ${link('subregion', s.label, { country, region: g.label })}>${esc(PLACES.short(s.label))}</button> <small>${s.bottles}</small></h3>${rows(s.wines)}`).join('');
   return `<div class="country"><div class="country-map">${outlines?.[country] ? mapSVG(outlines[country], 230) : code ? flagImage(code, 200) : ''}
       ${list.length ? `<button data-go="country" data-value="${esc(country)}">See all ${bottles(INSIGHTS.bottles(list))} in the cellar</button>` : ''}</div>
-    <div>${groups.map(g => `<section class="place"><h2><button data-go="region" data-value="${esc(g.label)}" data-within="${esc(country)}">${esc(g.label || 'No region yet')}</button> <small>${g.bottles}</small></h2>
-      ${sorted(g.wines).map(w => `<p><span>${esc(w.vintage || 'NV')}</span><span>${esc(w.name)}</span><span>${w.qty}</span></p>`).join('')}</section>`).join('') || '<p>You have no bottles from here now.</p>'}</div></div>`;
+    <div>${groups.map(g => `<section class="place"><h2><button ${link('region', g.label, { country })}>${esc(PLACES.short(g.label) || country)}</button> <small>${g.bottles}</small></h2>
+      ${inner(g)}</section>`).join('') || '<p>You have no bottles from here now.</p>'}</div></div>`;
 }
 
 // What to drink, most urgent first, by the last year of each wine's window.
@@ -110,7 +116,7 @@ function readinessView(owned) {
   for (let y = year; y <= year + 3; y++) groups.push([y === year ? 'This year' : y === year + 1 ? 'Next year' : `By ${y}`, ready.filter(w => w.to === y)]);
   const later = ready.filter(w => !w.to || w.to > year + 3), hold = has('hold'), none = has('none');
   const rows = list => [...list].sort((a, b) => a.to - b.to || a.name.localeCompare(b.name)).map(w => `<div class="drink"><div><b>${esc(`${w.vintage || 'NV'} ${w.name}`)}</b>
-    <p>${esc([w.type, INSIGHTS.countryOf(w) && w.region ? `${w.region}, ${INSIGHTS.countryOf(w)}` : w.region || INSIGHTS.countryOf(w), w.shelf && `Shelf ${w.shelf}`].filter(Boolean).join(' · '))}</p></div><span>${bottles(w.qty)}</span><button data-drank="${esc(w.id)}" aria-label="Drank one ${esc(w.name)}">Drank it</button></div>`).join('');
+    <p>${esc([w.type, [INSIGHTS.regionOf(w), INSIGHTS.countryOf(w)].filter(Boolean).join(', '), w.shelf && `Shelf ${w.shelf}`].filter(Boolean).join(' · '))}</p></div><span>${bottles(w.qty)}</span><button data-drank="${esc(w.id)}" aria-label="Drank one ${esc(w.name)}">Drank it</button></div>`).join('');
   const shown = groups.filter(([, l]) => l.length);
   const rest = [[later, 'window', 'ready', 'ready, with more time to spare'], [hold, 'window', 'hold', 'best held for later'], [none, 'window', 'none', 'without drinking dates']].filter(([l]) => l.length);
   return `<h2 class="lead">Drink these first</h2>${shown.map(([title, l]) => `<section class="due"><h3>${title} <small>${bottles(count(l))}</small></h3><div>${rows(l)}</div></section>`).join('') || '<p>Nothing needs drinking in the next few years.</p>'}

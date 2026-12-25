@@ -1,34 +1,17 @@
 // What the collection adds up to: country, value, rarity and variety. No page code here.
 const INSIGHTS = (() => {
-  const key = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-
   // Flag code and map number for each country.
   const COUNTRIES = {
     Argentina: ['ar', '032'], Australia: ['au', '036'], Austria: ['at', '040'], Brazil: ['br', '076'], Bulgaria: ['bg', '100'],
-    Canada: ['ca', '124'], Chile: ['cl', '152'], China: ['cn', '156'], Croatia: ['hr', '191'],
+    Canada: ['ca', '124'], Chile: ['cl', '152'], China: ['cn', '156'], Croatia: ['hr', '191'], Cyprus: ['cy', '196'], 'Czech Republic': ['cz', '203'],
     France: ['fr', '250'], Georgia: ['ge', '268'], Germany: ['de', '276'], Greece: ['gr', '300'], Hungary: ['hu', '348'],
-    Israel: ['il', '376'], Italy: ['it', '380'], Japan: ['jp', '392'], Lebanon: ['lb', '422'], Mexico: ['mx', '484'],
-    'New Zealand': ['nz', '554'], Portugal: ['pt', '620'], Romania: ['ro', '642'], Slovenia: ['si', '705'],
+    Israel: ['il', '376'], Italy: ['it', '380'], Japan: ['jp', '392'], Lebanon: ['lb', '422'], Luxembourg: ['lu', '442'], Mexico: ['mx', '484'],
+    'New Zealand': ['nz', '554'], Peru: ['pe', '604'], Portugal: ['pt', '620'], Romania: ['ro', '642'], Slovakia: ['sk', '703'], Slovenia: ['si', '705'],
     'South Africa': ['za', '710'], Spain: ['es', '724'], Switzerland: ['ch', '756'], Turkey: ['tr', '792'],
     'United Kingdom': ['gb', '826'], 'United States': ['us', '840'], Uruguay: ['uy', '858'],
   };
-  // Lets country fill itself in from the region.
-  const REGIONS = {
-    France: 'bordeaux|burgundy|champagne|rhone|rhone valley|loire|loire valley|provence|alsace|beaujolais|languedoc|roussillon|jura|savoie|corsica|chablis|sancerre|sauternes|medoc',
-    Italy: 'piedmont|tuscany|veneto|sicily|umbria|puglia|campania|abruzzo|friuli|lombardy|sardinia|marche|alto adige|chianti|barolo|barbaresco',
-    Spain: 'rioja|priorat|ribera del duero|rias baixas|penedes|rueda|jerez|navarra|bierzo|toro|galicia|catalonia',
-    'United States': 'california|oregon|washington|napa|napa valley|sonoma|sonoma county|paso robles|santa barbara|willamette valley|columbia valley|finger lakes|new york|texas|virginia|lodi|mendocino|russian river valley',
-    Portugal: 'douro|dao|alentejo|madeira|vinho verde|bairrada',
-    Germany: 'mosel|rheingau|pfalz|nahe|rheinhessen|baden|franken',
-    Argentina: 'mendoza|salta|patagonia|uco valley',
-    Chile: 'maipo|maipo valley|colchagua|colchagua valley|casablanca|casablanca valley|aconcagua|maule',
-    'New Zealand': 'marlborough|central otago|hawkes bay|hawke\'s bay|martinborough',
-    Australia: 'barossa|barossa valley|mclaren vale|margaret river|yarra valley|hunter valley|clare valley|coonawarra|tasmania',
-    'South Africa': 'stellenbosch|swartland|paarl|franschhoek', Austria: 'wachau|kamptal|kremstal|burgenland',
-    Hungary: 'tokaj|tokaji|eger', Greece: 'santorini|naoussa|nemea', Lebanon: 'bekaa|bekaa valley',
-  };
-  const regionCountry = Object.fromEntries(Object.entries(REGIONS).flatMap(([country, list]) => list.split('|').map(r => [r, country])));
-  const countryOf = w => w.country || regionCountry[key(w.region)] || '';
+  // Country, region and subregion come from the place each wine's text points to.
+  const countryOf = w => PLACES.of(w).country, regionOf = w => PLACES.of(w).region, subregionOf = w => PLACES.of(w).subregion;
 
   const RARITY = {
     1: ['Everyday', 'widely sold'],
@@ -63,6 +46,7 @@ const INSIGHTS = (() => {
 
 For each one find:
 - country: where it is made
+- place: the region or appellation on the label, as exact as you can confirm, or null
 - value: typical current retail or auction price for one 750 ml bottle, in US dollars, as a number. Match the vintage. If you only find other vintages, or are not confident, use null rather than guessing.
 - source: where the price came from
 - checked: today's date as YYYY-MM-DD
@@ -70,7 +54,7 @@ For each one find:
 - rarity_reason: a few words
 
 Search the web for current prices. Reply with only a JSON array, one object per wine, keeping each id exactly:
-[{"id":"...","country":"...","value":45,"source":"...","checked":"YYYY-MM-DD","rarity":2,"rarity_reason":"..."}]
+[{"id":"...","country":"...","place":"...","value":45,"source":"...","checked":"YYYY-MM-DD","rarity":2,"rarity_reason":"..."}]
 
 Wines:
 ${JSON.stringify(list.map(w => ({ id: w.id, vintage: w.vintage || 'NV', name: w.name, grape: w.grape || undefined, region: w.region || undefined })), null, 1)}`;
@@ -88,6 +72,8 @@ ${JSON.stringify(list.map(w => ({ id: w.id, vintage: w.vintage || 'NV', name: w.
       if (!wine) continue;
       const fields = {}, value = Number(r.value);
       if (short(r.country, 60)) fields.country = short(r.country, 60);
+      const place = short(r.place, 80) && PLACES.moreExact(wine, short(r.place, 80), fields.country);
+      if (place) fields.place = place;
       if (r.value !== null && value > 0 && value < 1e6) {
         fields.value = Math.round(value * 100) / 100;
         fields.valueSource = short(r.source, 160) || 'Source not given';
@@ -99,5 +85,5 @@ ${JSON.stringify(list.map(w => ({ id: w.id, vintage: w.vintage || 'NV', name: w.
     if (!found.length) throw new Error('None of the wines in that reply match your cellar.');
     return found;
   }
-  return { COUNTRIES, countryOf, RARITY, PRICES, money, bottles, worth, group, variety, BATCH, stale, request, readReply };
+  return { COUNTRIES, countryOf, regionOf, subregionOf, RARITY, PRICES, money, bottles, worth, group, variety, BATCH, stale, request, readReply };
 })();

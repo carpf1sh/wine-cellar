@@ -1,6 +1,7 @@
 // Food pairing and readiness. No page code here: wines and a meal go in, ranked suggestions come out.
 const PAIRING = (() => {
-  const text = w => `${w.name} ${w.grape} ${w.region}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  // The wine's words, plus every place it sits inside: a Gevrey-Chambertin is also a Burgundy.
+  const text = w => `${w.name} ${w.grape} ${w.region} ${PLACES.of(w).line.map(id => PLACES.all.get(id).name).join(' ')}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   // Styles, in the order used by the score lists below.
   const STYLES = ['sparkling', 'crisp white', 'aromatic white', 'full white', 'rosé', 'light red', 'medium red', 'bold red', 'sweet wine', 'fortified wine'];
