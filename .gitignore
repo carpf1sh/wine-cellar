@@ -1,0 +1,6 @@
+# Real cellar data (exports, label photos) must never be published. Keep it in private/.
+/private/
+
+# Settings for one computer
+.claude/settings.local.json
+.claude/worktrees/
