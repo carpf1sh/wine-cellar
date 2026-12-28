@@ -13,7 +13,7 @@ An app the owner will keep using, because it takes almost no effort. The real ce
 | 1. Agree the main screens using invented wines | Done |
 | 2. Publish the demo on GitHub Pages | Done |
 | 3. Wine regions and subregions from one source of truth | Done. See [wine-regions.md](wine-regions.md) |
-| 4. Test the label reader against real wines | Test set collected. The finished label reader has not been run against it |
+| 4. Test the label reader against real wines | Test set ready in [test-data](../test-data/README.md). The finished label reader has not been run against it |
 | 5. Private version, tested on two computers | Not started |
 | 6. Add the real cellar | Not started. Begin with a trial of about 10 bottles |
 | 7. Connect it to Claude | Not started |
@@ -41,7 +41,7 @@ An app the owner will keep using, because it takes almost no effort. The real ce
 
 ## Next steps in detail
 
-**Label reader test.** Compare the app's answers with the expected ones. Use only high and medium confidence answers. Report clear cases and judgement calls separately, and wines whose label names a place separately from those whose label does not.
+**Label reader test.** Compare the app's answers with the expected ones in `test-data/`. Its README explains how. Use only high and medium confidence answers. Report clear cases and judgement calls separately, and wines whose label names a place separately from those whose label does not.
 
 **Private version.** Replace `store` with calls to a database behind a login. Keep undo working. Check that a change made on one computer appears on another.
 

@@ -5,7 +5,7 @@ A wine cellar app: see what you own, and choose what to drink by age and by meal
 ## Rules
 
 - **This repository is public, and `main` is the live demo.** Merging to `main` publishes it. Work on a branch and open a pull request. The owner decides when to merge.
-- **Never commit real cellar data.** The demo uses invented wines only. Exports and label photos go in `private/`, which Git ignores.
+- **Never commit real cellar data.** The demo uses invented wines only, and `test-data/` holds real wines from public sources, not the owner's. Exports and label photos go in `private/`, which Git ignores.
 - **Never commit personal details.** Before the first commit on a computer, set this repository's Git email to the owner's GitHub no-reply address.
 - **Keep it simple.** An early version was rejected as far too busy. Only a name and a bottle count are required. Missing details are fine and never nag, every change can be undone, and nothing should feel like a chore.
 - Explain things to the owner briefly and in plain language.

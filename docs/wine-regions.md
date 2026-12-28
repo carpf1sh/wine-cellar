@@ -210,7 +210,7 @@ Marks on the names are explained at the top of the file: `*` a famous wine name,
 - **Vineyards:** Burgundy's grands crus are included, because [their labels leave out the village][grandcru]. Other single vineyards mostly are not.
 - **Sources:** EU places carry their register number, which points to one entry, and US areas their regulation. "Wine Australia", "WOSA", "NZ list", "INV" and "Decree 464" mean the name appears in that national source; the grouping above it is ours. "usage" marks villages, US states and trade groupings with no register entry matched.
 - **Unknown countries:** wines from a country not listed keep the country and region exactly as typed.
-- **Checks:** open `checks.html` from a web server. It covers unique ids, valid parents and "also inside" links, no unplanned shared names, that every place is found by its own name, a set of awkward labels, and every demo wine. The real test wines stay outside this repository.
+- **Checks:** open `checks.html` from a web server. It covers unique ids, valid parents and "also inside" links, no unplanned shared names, that every place is found by its own name, a set of awkward labels, and every demo wine. Real wines for wider testing are in `test-data/`, a reduced version of the set described here.
 
 ### Licences
 
