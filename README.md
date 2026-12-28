@@ -27,6 +27,8 @@ There is no build step. Serve the folder with any web server, for example `pytho
 | `sample-wines.js` | Invented wines for the demo |
 | `checks.html`, `checks.js` | Automated checks: open `checks.html` from the web server |
 | `docs/wine-regions.md` | How regions are defined, with sources |
+| `docs/plan.md` | Decisions so far and what comes next |
+| `CLAUDE.md`, `.claude/launch.json` | Notes and setup for working on the app with Claude |
 
 No real cellar data belongs in this repository. Values and ratings in the demo are invented.
 
